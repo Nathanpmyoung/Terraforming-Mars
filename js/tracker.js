@@ -42,6 +42,7 @@ let boardData = null;
 // Initialize the application
 document.addEventListener('DOMContentLoaded', function() {
   initializeEventListeners();
+  loadAPIKey();
   showGameSetup();
 });
 
@@ -72,6 +73,8 @@ function initializeEventListeners() {
   
   // AI controls
   document.getElementById('get-ai-suggestions').addEventListener('click', getAISuggestions);
+  document.getElementById('openrouter-key').addEventListener('change', saveAPIKey);
+  document.getElementById('openrouter-key').addEventListener('blur', saveAPIKey);
   
   // Move type changes
   document.getElementById('move-type').addEventListener('change', updateMoveForm);
@@ -943,6 +946,25 @@ async function suggestBoardMoves() {
     displayAISuggestions(suggestions);
   } catch (error) {
     alert(`Error getting board suggestions: ${error.message}`);
+  }
+}
+
+// API Key Management
+function loadAPIKey() {
+  // Load saved API key or use the provided one
+  const savedKey = localStorage.getItem('tmTracker_openrouter_key');
+  const providedKey = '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';
+  
+  const keyInput = document.getElementById('openrouter-key');
+  if (keyInput) {
+    keyInput.value = savedKey || providedKey;
+  }
+}
+
+function saveAPIKey() {
+  const keyInput = document.getElementById('openrouter-key');
+  if (keyInput && keyInput.value.trim()) {
+    localStorage.setItem('tmTracker_openrouter_key', keyInput.value.trim());
   }
 }
 
