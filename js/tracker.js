@@ -25,12 +25,19 @@ let gameState = {
   moves: [],
   
   // Current player resources (calculated from moves)
-  playerResources: {}
+  playerResources: {},
+  
+  // Board state by generation
+  boardState: {
+    1: { tiles: {}, generation: 1 }
+  }
 };
 
 // Current UI state
 let currentPlayer = 0;
 let setupMode = true;
+let selectedHex = null;
+let boardData = null;
 
 // Initialize the application
 document.addEventListener('DOMContentLoaded', function() {
@@ -59,6 +66,13 @@ function initializeEventListeners() {
   document.getElementById('oxygen').addEventListener('change', updateGlobalParameter);
   document.getElementById('oceans').addEventListener('change', updateGlobalParameter);
   
+  // Board controls
+  document.getElementById('place-tile-btn').addEventListener('click', toggleTilePlacement);
+  document.getElementById('ai-suggest-btn').addEventListener('click', suggestBoardMoves);
+  
+  // AI controls
+  document.getElementById('get-ai-suggestions').addEventListener('click', getAISuggestions);
+  
   // Move type changes
   document.getElementById('move-type').addEventListener('change', updateMoveForm);
   document.getElementById('gen-min').addEventListener('input', syncGenerationRange);
@@ -82,7 +96,10 @@ function startNewGame() {
       oceans: [{generation: 1, value: 0, certainty: "exact"}]
     },
     moves: [],
-    playerResources: {}
+    playerResources: {},
+    boardState: {
+      1: { tiles: {}, generation: 1 }
+    }
   };
   
   setupMode = true;
@@ -207,6 +224,8 @@ function showGameTracking() {
   updatePlayerResourceDisplay();
   updateMovePlayerOptions();
   updateMoveHistory();
+  initializeBoard();
+  updateBoardDisplay();
   
   // Set initial move generation to current generation
   document.getElementById('gen-min').value = gameState.currentGeneration;
@@ -250,6 +269,7 @@ function setCurrentGeneration(gen) {
   updateGenerationTimeline();
   updateGlobalParametersDisplay();
   updatePlayerResourceDisplay();
+  updateBoardDisplay();
   
   // Update move form generation defaults
   document.getElementById('gen-min').value = gen;
@@ -557,10 +577,382 @@ function exportGame() {
   }
 }
 
+// Board Visualization Functions
+function initializeBoard() {
+  if (typeof window.BoardData === 'undefined') {
+    console.error('BoardData not loaded');
+    return;
+  }
+  
+  boardData = window.BoardData.BOARDS[gameState.map];
+  if (!boardData) {
+    console.error(`Board data not found for map: ${gameState.map}`);
+    return;
+  }
+  
+  // Initialize board state for current generation if it doesn't exist
+  if (!gameState.boardState[gameState.currentGeneration]) {
+    gameState.boardState[gameState.currentGeneration] = {
+      tiles: {},
+      generation: gameState.currentGeneration
+    };
+  }
+}
+
+function updateBoardDisplay() {
+  const container = document.getElementById('board-container');
+  if (!container || !boardData) return;
+  
+  // Update generation indicator
+  document.getElementById('board-generation').textContent = gameState.currentGeneration;
+  
+  // Create board grid
+  const grid = document.createElement('div');
+  grid.className = 'board-grid';
+  
+  // Render hexes
+  boardData.hexes.forEach(hex => {
+    const hexElement = document.createElement('div');
+    hexElement.className = `hex ${hex.type}`;
+    hexElement.id = `hex-${hex.id}`;
+    hexElement.style.gridColumn = hex.x + 1;
+    hexElement.style.gridRow = hex.y + 1;
+    
+    // Check if there's a tile placed on this hex
+    const currentBoardState = gameState.boardState[gameState.currentGeneration];
+    const tile = currentBoardState?.tiles[hex.id];
+    
+    if (tile) {
+      hexElement.classList.add(tile.type);
+      hexElement.setAttribute('data-player', tile.playerId);
+    }
+    
+    // Add bonuses
+    if (hex.bonuses && hex.bonuses.length > 0) {
+      const bonusContainer = document.createElement('div');
+      bonusContainer.className = 'hex-bonuses';
+      
+      hex.bonuses.forEach(bonus => {
+        const bonusIcon = document.createElement('div');
+        bonusIcon.className = `bonus-icon bonus-${bonus}`;
+        bonusIcon.textContent = window.BoardData.BONUS_TYPES[bonus]?.symbol || bonus;
+        bonusContainer.appendChild(bonusIcon);
+      });
+      
+      hexElement.appendChild(bonusContainer);
+    }
+    
+    // Add click handler
+    hexElement.addEventListener('click', () => selectHex(hex));
+    
+    grid.appendChild(hexElement);
+  });
+  
+  container.innerHTML = '';
+  container.appendChild(grid);
+}
+
+function selectHex(hex) {
+  // Remove previous selection
+  document.querySelectorAll('.hex.selected').forEach(el => {
+    el.classList.remove('selected');
+  });
+  
+  // Select new hex
+  const hexElement = document.getElementById(`hex-${hex.id}`);
+  if (hexElement) {
+    hexElement.classList.add('selected');
+    selectedHex = hex;
+  }
+}
+
+function toggleTilePlacement() {
+  if (!selectedHex) {
+    alert('Please select a hex first');
+    return;
+  }
+  
+  const tileType = document.getElementById('tile-type-select').value;
+  const playerId = gameState.players[currentPlayer].id;
+  
+  placeTile(selectedHex.id, tileType, playerId);
+}
+
+function placeTile(hexId, tileType, playerId) {
+  // Validate placement
+  const hex = boardData.hexes.find(h => h.id === hexId);
+  if (!hex) return;
+  
+  if (hex.type === 'ocean' && !['ocean'].includes(tileType)) {
+    alert('Can only place ocean tiles on ocean spaces');
+    return;
+  }
+  
+  // Update board state
+  if (!gameState.boardState[gameState.currentGeneration]) {
+    gameState.boardState[gameState.currentGeneration] = {
+      tiles: {},
+      generation: gameState.currentGeneration
+    };
+  }
+  
+  gameState.boardState[gameState.currentGeneration].tiles[hexId] = {
+    type: tileType,
+    playerId: playerId,
+    generation: gameState.currentGeneration
+  };
+  
+  // Add corresponding move
+  const player = gameState.players.find(p => p.id === playerId);
+  const move = {
+    id: generateId(),
+    player: playerId,
+    generation: { min: gameState.currentGeneration, max: gameState.currentGeneration },
+    type: 'tile_placed',
+    details: `${tileType} at ${hexId}`,
+    notes: `Placed by ${player?.name || 'unknown'}`,
+    certainty: 'exact',
+    timestamp: Date.now(),
+    hexId: hexId,
+    tileType: tileType
+  };
+  
+  gameState.moves.push(move);
+  gameState.lastModified = Date.now();
+  
+  // Update displays
+  updateBoardDisplay();
+  updateMoveHistory();
+}
+
+// AI Integration Functions
+async function getAISuggestions() {
+  const prompt = document.getElementById('ai-prompt').value.trim();
+  const apiKey = document.getElementById('openrouter-key').value.trim();
+  const model = document.getElementById('ai-model').value;
+  
+  if (!prompt) {
+    alert('Please enter a description of what you observed');
+    return;
+  }
+  
+  if (!apiKey) {
+    alert('Please enter your OpenRouter API key');
+    return;
+  }
+  
+  const resultsContainer = document.getElementById('ai-suggestions-results');
+  resultsContainer.innerHTML = '<div class="ai-loading">🤖 Analyzing game state and generating suggestions...</div>';
+  
+  try {
+    const suggestions = await queryAIForMoves(prompt, apiKey, model);
+    displayAISuggestions(suggestions);
+  } catch (error) {
+    resultsContainer.innerHTML = `<div class="ai-error">Error: ${error.message}</div>`;
+  }
+}
+
+async function queryAIForMoves(userPrompt, apiKey, model) {
+  const gameContext = generateGameContext();
+  
+  const systemPrompt = `You are an expert Terraforming Mars game analyst. Analyze the game state and user observations to suggest specific moves that likely occurred.
+
+Current game state:
+- Generation: ${gameState.currentGeneration}
+- Players: ${gameState.players.map(p => `${p.name} (${p.corporation})`).join(', ')}
+- Map: ${gameState.map}
+- Temperature: ${findParameterValue('temperature', gameState.currentGeneration)}°C
+- Oxygen: ${findParameterValue('oxygen', gameState.currentGeneration)}%
+- Oceans: ${findParameterValue('oceans', gameState.currentGeneration)}
+
+Recent moves: ${JSON.stringify(gameState.moves.slice(-5), null, 2)}
+
+Based on the user's observations, suggest 2-4 specific moves with:
+1. Player who made the move
+2. Type of move (card_played, standard_project, milestone, award, etc.)
+3. Specific details (card name, resource changes, etc.)
+4. Confidence level (high/medium/low)
+5. Brief reasoning
+
+Format as JSON array of move objects.`;
+
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt }
+      ],
+      temperature: 0.7,
+      max_tokens: 1000
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`API Error: ${response.status} ${response.statusText}`);
+  }
+
+  const data = await response.json();
+  const content = data.choices[0]?.message?.content;
+  
+  try {
+    return JSON.parse(content);
+  } catch (e) {
+    // If JSON parsing fails, try to extract JSON from the response
+    const jsonMatch = content.match(/\[[\s\S]*\]/);
+    if (jsonMatch) {
+      return JSON.parse(jsonMatch[0]);
+    }
+    throw new Error('Could not parse AI response as JSON');
+  }
+}
+
+function generateGameContext() {
+  return {
+    generation: gameState.currentGeneration,
+    players: gameState.players,
+    globalParameters: {
+      temperature: findParameterValue('temperature', gameState.currentGeneration),
+      oxygen: findParameterValue('oxygen', gameState.currentGeneration),
+      oceans: findParameterValue('oceans', gameState.currentGeneration)
+    },
+    recentMoves: gameState.moves.slice(-10),
+    boardState: gameState.boardState[gameState.currentGeneration]
+  };
+}
+
+function displayAISuggestions(suggestions) {
+  const container = document.getElementById('ai-suggestions-results');
+  
+  if (!Array.isArray(suggestions) || suggestions.length === 0) {
+    container.innerHTML = '<div class="ai-error">No suggestions generated. Try providing more specific details.</div>';
+    return;
+  }
+  
+  let html = '';
+  suggestions.forEach((suggestion, index) => {
+    html += `
+      <div class="ai-suggestion-item" onclick="selectAISuggestion(${index})">
+        <div class="ai-suggestion-header">
+          <span class="move-player">${suggestion.player || 'Unknown Player'}</span>
+          <span class="ai-suggestion-confidence">${suggestion.confidence || 'medium'} confidence</span>
+        </div>
+        <div class="ai-suggestion-details">
+          <strong>${suggestion.type || 'unknown'}</strong>: ${suggestion.details || 'No details provided'}
+        </div>
+        ${suggestion.reasoning ? `<div class="ai-suggestion-reasoning">${suggestion.reasoning}</div>` : ''}
+      </div>
+    `;
+  });
+  
+  container.innerHTML = html;
+  
+  // Store suggestions for selection
+  window.currentAISuggestions = suggestions;
+}
+
+function selectAISuggestion(index) {
+  const suggestions = window.currentAISuggestions;
+  if (!suggestions || !suggestions[index]) return;
+  
+  // Remove previous selections
+  document.querySelectorAll('.ai-suggestion-item.selected').forEach(el => {
+    el.classList.remove('selected');
+  });
+  
+  // Select clicked suggestion
+  const suggestionElements = document.querySelectorAll('.ai-suggestion-item');
+  if (suggestionElements[index]) {
+    suggestionElements[index].classList.add('selected');
+  }
+  
+  // Populate move form with suggestion
+  const suggestion = suggestions[index];
+  const playerSelect = document.getElementById('move-player');
+  const moveTypeSelect = document.getElementById('move-type');
+  const detailsInput = document.getElementById('move-details');
+  const notesInput = document.getElementById('move-notes');
+  const certaintySelect = document.getElementById('move-certainty');
+  
+  // Find player by name
+  const player = gameState.players.find(p => 
+    p.name.toLowerCase().includes(suggestion.player?.toLowerCase()) ||
+    suggestion.player?.toLowerCase().includes(p.name.toLowerCase())
+  );
+  
+  if (player) {
+    playerSelect.value = player.id;
+  }
+  
+  if (suggestion.type) {
+    // Map AI suggestion type to form options
+    const typeMap = {
+      'card_played': 'card_played',
+      'cards_played': 'cards_played', 
+      'standard_project': 'standard_project',
+      'milestone': 'milestone',
+      'award': 'award',
+      'tile_placed': 'greeneries_built'
+    };
+    
+    if (typeMap[suggestion.type]) {
+      moveTypeSelect.value = typeMap[suggestion.type];
+    }
+  }
+  
+  if (suggestion.details) {
+    detailsInput.value = suggestion.details;
+  }
+  
+  if (suggestion.reasoning) {
+    notesInput.value = `AI suggestion: ${suggestion.reasoning}`;
+  }
+  
+  // Set certainty based on AI confidence
+  const confidenceMap = {
+    'high': 'estimated',
+    'medium': 'uncertain', 
+    'low': 'uncertain'
+  };
+  
+  certaintySelect.value = confidenceMap[suggestion.confidence] || 'uncertain';
+}
+
+async function suggestBoardMoves() {
+  const apiKey = document.getElementById('openrouter-key').value.trim();
+  
+  if (!apiKey) {
+    alert('Please enter your OpenRouter API key first');
+    return;
+  }
+  
+  const boardContext = `Current board state: ${JSON.stringify(gameState.boardState[gameState.currentGeneration], null, 2)}`;
+  
+  try {
+    const suggestions = await queryAIForMoves(
+      `Suggest likely tile placements based on current board state and recent moves. ${boardContext}`,
+      apiKey,
+      document.getElementById('ai-model').value
+    );
+    
+    displayAISuggestions(suggestions);
+  } catch (error) {
+    alert(`Error getting board suggestions: ${error.message}`);
+  }
+}
+
 // Export functions for external use
 window.tmTracker = {
   gameState,
   saveGame,
   loadGame,
-  exportGame
+  exportGame,
+  boardData,
+  placeTile,
+  selectHex
 };

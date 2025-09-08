@@ -107,6 +107,30 @@
         </div>
       </div>
 
+      <!-- Board Visualization -->
+      <div class="board-visualization">
+        <h3>Mars Board - Generation <span id="board-generation">1</span></h3>
+        <div class="board-controls">
+          <button id="place-tile-btn" class="btn btn-small">Place Tile</button>
+          <select id="tile-type-select">
+            <option value="city">City</option>
+            <option value="greenery">Greenery</option>
+            <option value="greenery_no_o2">Greenery (No O2)</option>
+            <option value="special">Special</option>
+          </select>
+          <button id="ai-suggest-btn" class="btn btn-primary btn-small">🤖 AI Suggest</button>
+        </div>
+        <div id="board-container" class="board-container">
+          <!-- Board hexes will be rendered here -->
+        </div>
+        <div class="board-legend">
+          <div class="legend-item"><span class="bonus-steel">⚙</span> Steel</div>
+          <div class="legend-item"><span class="bonus-titanium">⬢</span> Titanium</div>
+          <div class="legend-item"><span class="bonus-plant">🌱</span> Plant</div>
+          <div class="legend-item"><span class="bonus-card">📋</span> Card</div>
+        </div>
+      </div>
+
       <!-- Player Resources -->
       <div class="player-resources">
         <h3>Player Resources</h3>
@@ -115,6 +139,27 @@
         </div>
         <div id="resource-content" class="resource-content">
           <!-- Resource tracking for selected player -->
+        </div>
+      </div>
+
+      <!-- AI Move Suggestions -->
+      <div class="ai-suggestions">
+        <h3>🤖 AI Move Suggestions</h3>
+        <div class="ai-controls">
+          <textarea id="ai-prompt" placeholder="Describe what you observed: 'Player 2 gained a lot of plants and played 3 green cards...'"></textarea>
+          <div class="ai-settings">
+            <label for="openrouter-key">OpenRouter API Key:</label>
+            <input type="password" id="openrouter-key" placeholder="sk-or-...">
+            <select id="ai-model">
+              <option value="anthropic/claude-3-5-sonnet">Claude 3.5 Sonnet</option>
+              <option value="openai/gpt-4o">GPT-4o</option>
+              <option value="openai/o1-preview" selected>GPT-o1 Preview</option>
+            </select>
+            <button id="get-ai-suggestions" class="btn btn-primary">Get Suggestions</button>
+          </div>
+        </div>
+        <div id="ai-suggestions-results" class="ai-results">
+          <!-- AI suggestions will appear here -->
         </div>
       </div>
 
@@ -180,6 +225,7 @@
 
   </div>
 
+  <script src="js/board-data.js"></script>
   <script src="js/tracker.js" type="module"></script>
 </body>
 
