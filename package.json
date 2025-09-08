@@ -20,5 +20,11 @@
   "bugs": {
     "url": "https://github.com/ssimeonoff/ssimeonoff.github.io/issues"
   },
-  "homepage": "https://ssimeonoff.github.io"
+  "homepage": "https://ssimeonoff.github.io",
+  "devDependencies": {
+    "googleapis": "^105.0.0"
+  },
+  "dependencies": {
+    "@google-cloud/local-auth": "^2.1.0"
+  }
 }
