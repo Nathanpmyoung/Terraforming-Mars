@@ -42,7 +42,6 @@ let boardData = null;
 // Initialize the application
 document.addEventListener('DOMContentLoaded', function() {
   initializeEventListeners();
-  loadAPIKey();
   showGameSetup();
 });
 
@@ -73,8 +72,6 @@ function initializeEventListeners() {
   
   // AI controls
   document.getElementById('get-ai-suggestions').addEventListener('click', getAISuggestions);
-  document.getElementById('openrouter-key').addEventListener('change', saveAPIKey);
-  document.getElementById('openrouter-key').addEventListener('blur', saveAPIKey);
   
   // Move type changes
   document.getElementById('move-type').addEventListener('change', updateMoveForm);
@@ -731,7 +728,6 @@ function placeTile(hexId, tileType, playerId) {
 // AI Integration Functions
 async function getAISuggestions() {
   const prompt = document.getElementById('ai-prompt').value.trim();
-  const apiKey = document.getElementById('openrouter-key').value.trim();
   const model = document.getElementById('ai-model').value;
   
   if (!prompt) {
@@ -739,80 +735,39 @@ async function getAISuggestions() {
     return;
   }
   
-  if (!apiKey) {
-    alert('Please enter your OpenRouter API key');
-    return;
-  }
-  
   const resultsContainer = document.getElementById('ai-suggestions-results');
   resultsContainer.innerHTML = '<div class="ai-loading">🤖 Analyzing game state and generating suggestions...</div>';
   
   try {
-    const suggestions = await queryAIForMoves(prompt, apiKey, model);
+    const suggestions = await queryAIForMoves(prompt, model);
     displayAISuggestions(suggestions);
   } catch (error) {
     resultsContainer.innerHTML = `<div class="ai-error">Error: ${error.message}</div>`;
   }
 }
 
-async function queryAIForMoves(userPrompt, apiKey, model) {
+async function queryAIForMoves(userPrompt, model) {
   const gameContext = generateGameContext();
   
-  const systemPrompt = `You are an expert Terraforming Mars game analyst. Analyze the game state and user observations to suggest specific moves that likely occurred.
-
-Current game state:
-- Generation: ${gameState.currentGeneration}
-- Players: ${gameState.players.map(p => `${p.name} (${p.corporation})`).join(', ')}
-- Map: ${gameState.map}
-- Temperature: ${findParameterValue('temperature', gameState.currentGeneration)}°C
-- Oxygen: ${findParameterValue('oxygen', gameState.currentGeneration)}%
-- Oceans: ${findParameterValue('oceans', gameState.currentGeneration)}
-
-Recent moves: ${JSON.stringify(gameState.moves.slice(-5), null, 2)}
-
-Based on the user's observations, suggest 2-4 specific moves with:
-1. Player who made the move
-2. Type of move (card_played, standard_project, milestone, award, etc.)
-3. Specific details (card name, resource changes, etc.)
-4. Confidence level (high/medium/low)
-5. Brief reasoning
-
-Format as JSON array of move objects.`;
-
-  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+  const response = await fetch('/api/ai/suggestions', {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${apiKey}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
+      prompt: userPrompt,
       model: model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt }
-      ],
-      temperature: 0.7,
-      max_tokens: 1000
+      gameContext: gameContext
     })
   });
 
   if (!response.ok) {
-    throw new Error(`API Error: ${response.status} ${response.statusText}`);
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.error || `Server Error: ${response.status} ${response.statusText}`);
   }
 
   const data = await response.json();
-  const content = data.choices[0]?.message?.content;
-  
-  try {
-    return JSON.parse(content);
-  } catch (e) {
-    // If JSON parsing fails, try to extract JSON from the response
-    const jsonMatch = content.match(/\[[\s\S]*\]/);
-    if (jsonMatch) {
-      return JSON.parse(jsonMatch[0]);
-    }
-    throw new Error('Could not parse AI response as JSON');
-  }
+  return data.suggestions;
 }
 
 function generateGameContext() {
@@ -927,44 +882,17 @@ function selectAISuggestion(index) {
 }
 
 async function suggestBoardMoves() {
-  const apiKey = document.getElementById('openrouter-key').value.trim();
-  
-  if (!apiKey) {
-    alert('Please enter your OpenRouter API key first');
-    return;
-  }
-  
   const boardContext = `Current board state: ${JSON.stringify(gameState.boardState[gameState.currentGeneration], null, 2)}`;
   
   try {
     const suggestions = await queryAIForMoves(
       `Suggest likely tile placements based on current board state and recent moves. ${boardContext}`,
-      apiKey,
       document.getElementById('ai-model').value
     );
     
     displayAISuggestions(suggestions);
   } catch (error) {
     alert(`Error getting board suggestions: ${error.message}`);
-  }
-}
-
-// API Key Management
-function loadAPIKey() {
-  // Load saved API key or use the provided one
-  const savedKey = localStorage.getItem('tmTracker_openrouter_key');
-  const providedKey = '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';
-  
-  const keyInput = document.getElementById('openrouter-key');
-  if (keyInput) {
-    keyInput.value = savedKey || providedKey;
-  }
-}
-
-function saveAPIKey() {
-  const keyInput = document.getElementById('openrouter-key');
-  if (keyInput && keyInput.value.trim()) {
-    localStorage.setItem('tmTracker_openrouter_key', keyInput.value.trim());
   }
 }
 
