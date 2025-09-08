@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+
+<head>
+  <meta name="viewport" content="width=device-width">
+  <meta charset="UTF-8">
+  <meta name="description" content="TERRAFORMING MARS GAME TRACKER">
+  <meta name="keywords" content="HTML,CSS,JavaScript">
+  <meta name="viewport" content='width=1200'>
+  <link rel="shortcut icon" type="image/png" href="images/favicon.png">
+  <link rel="stylesheet" type="text/css" href="css/mystyles.css">
+  <link rel="stylesheet" type="text/css" href="css/tracker.css">
+  <title>TM Game Tracker</title>
+
+  <!-- Global site tag (gtag.js) - Google Analytics -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=UA-116626580-1"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'UA-116626580-1');
+  </script>
+</head>
+
+<html>
+
+<body>
+  <div class="tracker-container">
+    
+    <!-- Header -->
+    <div class="tracker-header">
+      <h1>Game Tracker</h1>
+      <div class="header-controls">
+        <button id="new-game" class="btn btn-primary">New Game</button>
+        <button id="save-game" class="btn btn-secondary">Save</button>
+        <button id="load-game" class="btn btn-secondary">Load</button>
+        <button id="export-json" class="btn btn-secondary">Export</button>
+      </div>
+    </div>
+
+    <!-- Game Setup Panel -->
+    <div id="game-setup" class="panel">
+      <h3>Game Setup</h3>
+      <div class="setup-controls">
+        <div class="setup-group">
+          <label for="game-name">Game Name:</label>
+          <input type="text" id="game-name" placeholder="Mars Game 2024-09-08">
+        </div>
+        <div class="setup-group">
+          <label for="player-count">Players:</label>
+          <select id="player-count">
+            <option value="2">2 Players</option>
+            <option value="3">3 Players</option>
+            <option value="4">4 Players</option>
+            <option value="5">5 Players</option>
+          </select>
+        </div>
+        <div class="setup-group">
+          <label for="map-select">Map:</label>
+          <select id="map-select">
+            <option value="Tharsis">Tharsis</option>
+            <option value="Hellas">Hellas</option>
+            <option value="Elysium">Elysium</option>
+          </select>
+        </div>
+      </div>
+      <div id="player-setup" class="player-setup">
+        <!-- Dynamic player setup will be inserted here -->
+      </div>
+      <button id="start-game" class="btn btn-primary">Start Game</button>
+    </div>
+
+    <!-- Main Tracking Interface -->
+    <div id="game-tracking" class="panel" style="display: none;">
+      
+      <!-- Generation Timeline -->
+      <div class="generation-timeline">
+        <h3>Generation Timeline</h3>
+        <div id="timeline-container" class="timeline">
+          <!-- Generation markers will be inserted here -->
+        </div>
+        <div class="timeline-controls">
+          <button id="prev-gen" class="btn btn-small">&lt; Prev</button>
+          <span id="current-gen-display">Generation 1</span>
+          <button id="next-gen" class="btn btn-small">Next &gt;</button>
+        </div>
+      </div>
+
+      <!-- Global Parameters -->
+      <div class="global-params">
+        <h3>Global Parameters</h3>
+        <div class="param-group">
+          <div class="param-item">
+            <label>Temperature:</label>
+            <input type="number" id="temperature" value="-30" min="-30" max="8" step="2">
+            <span class="param-unit">°C</span>
+          </div>
+          <div class="param-item">
+            <label>Oxygen:</label>
+            <input type="number" id="oxygen" value="0" min="0" max="14" step="1">
+            <span class="param-unit">%</span>
+          </div>
+          <div class="param-item">
+            <label>Oceans:</label>
+            <input type="number" id="oceans" value="0" min="0" max="9" step="1">
+            <span class="param-unit">tiles</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Player Resources -->
+      <div class="player-resources">
+        <h3>Player Resources</h3>
+        <div id="resource-tabs" class="tabs">
+          <!-- Player tabs will be inserted here -->
+        </div>
+        <div id="resource-content" class="resource-content">
+          <!-- Resource tracking for selected player -->
+        </div>
+      </div>
+
+      <!-- Move Entry -->
+      <div class="move-entry">
+        <h3>Add Move</h3>
+        <div class="move-form">
+          <div class="form-group">
+            <label for="move-player">Player:</label>
+            <select id="move-player">
+              <!-- Options populated dynamically -->
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="move-generation">Generation:</label>
+            <div class="generation-range">
+              <input type="number" id="gen-min" min="1" placeholder="Min">
+              <span>to</span>
+              <input type="number" id="gen-max" min="1" placeholder="Max">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="move-type">Move Type:</label>
+            <select id="move-type">
+              <option value="card_played">Card Played</option>
+              <option value="cards_played">Multiple Cards</option>
+              <option value="standard_project">Standard Project</option>
+              <option value="milestone">Milestone</option>
+              <option value="award">Award</option>
+              <option value="greeneries_built">Greeneries Built</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="move-details">Details:</label>
+            <input type="text" id="move-details" placeholder="Card name, project details, etc.">
+          </div>
+          <div class="form-group">
+            <label for="move-notes">Notes:</label>
+            <textarea id="move-notes" placeholder="Additional details, uncertainty info..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="move-certainty">Certainty:</label>
+            <select id="move-certainty">
+              <option value="exact">Exact</option>
+              <option value="estimated">Estimated</option>
+              <option value="uncertain">Uncertain</option>
+            </select>
+          </div>
+          <button id="add-move" class="btn btn-primary">Add Move</button>
+        </div>
+      </div>
+
+      <!-- Move History -->
+      <div class="move-history">
+        <h3>Move History</h3>
+        <div id="moves-list" class="moves-list">
+          <!-- Moves will be listed here -->
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script src="js/tracker.js" type="module"></script>
+</body>
+
+</html>
