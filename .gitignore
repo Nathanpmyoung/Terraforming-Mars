@@ -3,6 +3,8 @@ secrets.txt
 .env
 .env.local
 .env.production
+credentials.json
+token.json
 
 # Node modules
 node_modules/
